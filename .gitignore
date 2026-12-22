@@ -1,0 +1,6 @@
+.env
+chrome-ut-profile/
+__pycache__/
+scan_ut/
+HasilUT.json
+DataUT.json
