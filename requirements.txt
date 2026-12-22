@@ -1,0 +1,6 @@
+python-telegram-bot==22.8
+requests==2.34.2
+beautifulsoup4==4.15.0
+python-dotenv==1.2.4
+ddgs==9.16.1
+playwright==1.65.2
