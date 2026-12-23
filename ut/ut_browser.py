@@ -10,6 +10,7 @@ PENANDA_LOGIN = ("login", "microsoftonline", "signin")
 TUNGGU_LOGIN_DETIK = 120  # waktu login manual di jendela Chrome
 TUNGGU_SSO_DETIK = 60  # waktu menunggu jendela Microsoft hilang sendiri (login otomatis)
 IDLE_DETIK = int(os.getenv("UT_IDLE_CLOSE_MIN", "10")) * 60  # tutup Chrome kalau didiamkan
+SEMPAT_KECIL_DETIK = 5  # kecilkan jendela Chrome setelah bot diam sebentar
 BATAS_TEKS = 5000  # shortcut: teks halaman dipotong 5000 karakter, naikkan kalau perlu data lebih lengkap
 
 NOISE = {
@@ -41,6 +42,20 @@ def baris_bersih(teks: str) -> list[str]:
     return hasil
 
 
+def ringkas_tuton(teks: str) -> dict:
+    """Ambil yang berguna dari teks dasbor elearning: identitas + status kelas.
+
+    Semua menu Moodle (Bookmarks, Cari kelas, Navigasi, ...) dibuang, bukan dipilih satu-satu.
+    shortcut: daftar nama kelas belum diambil, tambahkan setelah ada kelas terdaftar untuk diuji.
+    """
+    akun = ""
+    for baris in baris_bersih(teks):
+        if baris.lower().startswith("anda masuk sebagai"):
+            akun = baris[len("Anda masuk sebagai"):].replace("(Keluar)", "").strip()
+    # Blok "Ikhtisar kelas" berisi kalimat sambutan ini selama belum ada kelas terdaftar
+    return {"akun": akun, "ada_kelas": "selamat jumpa pengguna ut-online" not in teks.lower()}
+
+
 def _matikan_chrome_profil(user_data_dir: str) -> None:
     """Matikan HANYA Chrome yang memakai profil bot. Chrome biasa tidak disentuh."""
     nama = os.path.basename(user_data_dir.rstrip("\\/")) or "chrome-ut-profile"
@@ -63,16 +78,29 @@ def _sentuh():
 
 
 async def _idle_watch():
+    """Kecilkan jendela Chrome saat bot diam, kembalikan saat kerja lagi, tutup kalau terlalu lama."""
+    kecil = False
     while _ctx is not None:
-        await asyncio.sleep(30)
-        if _ctx is None:
+        await asyncio.sleep(5)
+        ctx = _ctx
+        if ctx is None:
             return
-        if asyncio.get_running_loop().time() - _terakhir_aktif > IDLE_DETIK:
+        diam = asyncio.get_running_loop().time() - _terakhir_aktif
+        if diam > IDLE_DETIK:
             try:
-                await _ctx.browser.close()
+                await ctx.browser.close()
             except Exception:
                 pass
             return
+        halaman = ctx.pages[0] if ctx.pages else None
+        if halaman is None:
+            continue
+        if diam > SEMPAT_KECIL_DETIK and not kecil:
+            kecil = True  # gagal pun jangan dicoba berulang; jendela tampak bukan kerusakan
+            await _kecilkan_jendela(ctx, halaman)
+        elif diam <= SEMPAT_KECIL_DETIK and kecil:
+            await _kecilkan_jendela(ctx, halaman, kecil=False)  # perlu isi manual -> tampilkan
+            kecil = False
 
 
 def _lupakan(*_):
@@ -131,6 +159,19 @@ async def _geser_jendela(ctx, page, left: int, top: int, lebar=800, tinggi=700) 
             "windowId": win["windowId"],
             "bounds": {"left": left, "top": top, "width": lebar, "height": tinggi, "windowState": "normal"},
         })
+        return True
+    except Exception:
+        return False
+
+
+async def _kecilkan_jendela(ctx, page, kecil=True) -> bool:
+    """Kecilkan jendela Chrome ke taskbar (atau kembalikan). Gagal = False; kerja tetap jalan."""
+    try:
+        cdp = await ctx.new_cdp_session(page)
+        win = await cdp.send("Browser.getWindowForTarget")
+        state = "minimized" if kecil else "normal"
+        await cdp.send("Browser.setWindowBounds",
+                       {"windowId": win["windowId"], "bounds": {"windowState": state}})
         return True
     except Exception:
         return False
@@ -269,6 +310,8 @@ async def buka_tuton(user_data_dir: str, login_url: str, nim: str = "") -> dict:
             # Setelah logout elearning, /apput/sso/ bisa mendarat di /my walau halamannya masih kosong
             # atau baru saja redirect ke /login/index.php — cek teks, jangan cek URL saja.
             isi = ""
+            akun = ""
+            ada_kelas = False
             for _ in range(30):
                 _sentuh()
                 try:
@@ -279,10 +322,13 @@ async def buka_tuton(user_data_dir: str, login_url: str, nim: str = "") -> dict:
                     break
                 await asyncio.sleep(2)
 
+            ringkas = ringkas_tuton(isi)
             # "Anda masuk sebagai" hanya muncul di dasbor kalau sesi benar-benar jadi
             return {
                 "url": page.url,
                 "judul": await page.title(),
+                "akun": ringkas["akun"],
+                "ada_kelas": ringkas["ada_kelas"],
                 "isi_bersih": "\n".join(baris_bersih(isi))[:BATAS_TEKS],
                 "login": "Anda masuk sebagai" in isi,
                 "mode": hasil_login["mode"],
@@ -304,4 +350,8 @@ if __name__ == "__main__":  # self-check: python ut/ut_browser.py
     assert belum_login("https://login.microsoftonline.com/x")
     assert not belum_login("https://myut.ut.ac.id/dashboard/beranda/v2")
     assert not belum_login("https://elearning.ut.ac.id/my/")
+    contoh = ("Bookmarks\nCari kelas\nSelamat jumpa pengguna UT-Online.\nNavigasi\n"
+              "Anda masuk sebagai NAMA MAHASISWA 000000000 (Keluar)\n")
+    assert ringkas_tuton(contoh) == {"akun": "NAMA MAHASISWA 000000000", "ada_kelas": False}
+    assert ringkas_tuton("Anda masuk sebagai BUDI (Keluar)\nKelas A")["ada_kelas"]
     print("ut_browser: ok")

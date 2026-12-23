@@ -266,7 +266,7 @@ async def bukaUt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     permintaan = " ".join(context.args).strip()
     if not permintaan:
         await update.message.reply_text(
-            "Mau buka apa bro? Contoh:\n/buka matkul\n/buka akademik\n/buka billing"
+            "Mau buka apa bro? Contoh:\n/buka matkul\n/buka akademik\n/buka billing\n/buka kalender\n/buka ujian"
         )
         return
 
@@ -281,7 +281,7 @@ async def bukaUt(update: Update, context: ContextTypes.DEFAULT_TYPE):
         daftar = ", ".join(f"/buka {m}" for m in ut_api.QUERY)
         await update.message.reply_text(
             f"Menu '{permintaan}' belum tersedia bro.\nTersedia: {daftar}\n"
-            "Alias juga bisa: mk, mata kuliah, ipk, sks, semester, bayar, tagihan."
+            "Alias juga bisa: mk, mata kuliah, ipk, sks, semester, bayar, tagihan, deadline, uas."
         )
         return
 
@@ -340,9 +340,9 @@ async def tuton(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     await update.message.reply_text(
-        f"✅ Masuk elearning: <b>{html.escape(hasil['judul'])}</b>\n"
+        f"✅ Masuk elearning sebagai <b>{html.escape(hasil['akun'] or '-')}</b>\n"
         f"<i>{html.escape(hasil['url'])}</i>\n\n"
-        f"{html.escape(hasil['isi_bersih'][:1200])}",
+        + ("Ada kelas terdaftar." if hasil["ada_kelas"] else "Belum ada kelas terdaftar."),
         parse_mode="HTML", disable_web_page_preview=True,
     )
 

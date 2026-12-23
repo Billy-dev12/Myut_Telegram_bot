@@ -25,7 +25,7 @@ async def main() -> int:
     print("Chrome profil bot dimatikan. Panggil menu langsung tanpa /loginut...")
 
     gagal = 0
-    for menu in ("perkembangan", "matkul", "billing"):
+    for menu in ("perkembangan", "matkul", "billing", "kalender", "ujian"):
         try:
             r = await ut_api.ambil(menu, PROFIL, LOGIN_URL, NIM)
             print(f"===== {menu}\n{ut_api.FORMAT[menu](r['data'])}")
