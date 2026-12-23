@@ -354,7 +354,7 @@ async def set_commands(app):
         BotCommand("baca", "Baca & simpan isi halaman web"),
         BotCommand("ringkas", "Ringkas 5 kalimat dari bacaan terakhir"),
         BotCommand("loginut", "Login otomatis MyUT"),
-        BotCommand("buka", "Buka menu MyUT (matkul/akademik/billing)"),
+        BotCommand("buka", "Buka menu MyUT (matkul/akademik/billing/kalender/ujian)"),
         BotCommand("tuton", "Buka dashboard elearning UT"),
         BotCommand("matikan", "Matikan bot"),
     ])
