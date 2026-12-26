@@ -36,6 +36,8 @@ async def balas_pesan(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def _tutup_terminal():
     """Tutup shell/cmd induk yang menjalankan bot. Hanya shell, bukan explorer/IDE."""
+    if os.name != "nt":
+        return  # di Linux: bot sudah exit lewat os._exit; terminal biarkan
     skrip = (
         "$id = " + str(os.getppid()) + "; "
         "for ($i = 0; $i -lt 4 -and $id; $i++) { "
@@ -312,15 +314,40 @@ async def bukaUt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def tuton(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Buka dasbor elearning UT di tab baru, ikut sesi Microsoft yang sudah login."""
+    """/tuton buka dasbor elearning; /tuton jadwal kirim jadwal tuton langsung ke Telegram."""
     if update.effective_user.id != ADMIN_ID:
         await update.message.reply_text("Khusus admin bro.")
         return
 
+    sub = " ".join(context.args).strip().lower()
+    if sub and sub != "jadwal":
+        await update.message.reply_text("Perintah: /tuton (buka elearning) atau /tuton jadwal (lihat jadwal tuton).")
+        return
+
     try:
         from ut.ut_browser import buka_tuton
+        from ut.ut_tuton import jadwal_tuton
     except ImportError:
         await update.message.reply_text("Playwright belum keinstall bro. Jalankan: pip install playwright")
+        return
+
+    if sub == "jadwal":
+        await update.message.reply_text("Oke, aku ambil jadwal tuton dari elearning...")
+        try:
+            hasil = await jadwal_tuton(CHROME_USER_DATA_DIR, UT_URL, UT_NIM)
+        except Exception as e:
+            await update.message.reply_text(f"Gagal ambil jadwal bro. Error: {html.escape(str(e))}", parse_mode="HTML")
+            return
+        if not hasil["login"]:
+            await update.message.reply_text(
+                "❌ Belum masuk elearning bro. Ketik /loginut dulu, lalu /tuton jadwal lagi.",
+                parse_mode="HTML", disable_web_page_preview=True,
+            )
+            return
+        await update.message.reply_text(
+            f"<b>Jadwal Tutorial Online</b>\n\n{hasil['teks']}",
+            parse_mode="HTML", disable_web_page_preview=True,
+        )
         return
 
     await update.message.reply_text("Oke, aku buka Tutorial Online (elearning)...")
@@ -355,7 +382,7 @@ async def set_commands(app):
         BotCommand("ringkas", "Ringkas 5 kalimat dari bacaan terakhir"),
         BotCommand("loginut", "Login otomatis MyUT"),
         BotCommand("buka", "Buka menu MyUT (matkul/akademik/billing/kalender/ujian)"),
-        BotCommand("tuton", "Buka dashboard elearning UT"),
+        BotCommand("tuton", "Buka elearning UT (/tuton jadwal untuk jadwal tuton)"),
         BotCommand("matikan", "Matikan bot"),
     ])
 

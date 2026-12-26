@@ -59,14 +59,17 @@ def ringkas_tuton(teks: str) -> dict:
 def _matikan_chrome_profil(user_data_dir: str) -> None:
     """Matikan HANYA Chrome yang memakai profil bot. Chrome biasa tidak disentuh."""
     nama = os.path.basename(user_data_dir.rstrip("\\/")) or "chrome-ut-profile"
-    skrip = (
-        "$p = Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='chromium.exe'\" | "
-        f"Where-Object {{ $_.CommandLine -like '*{nama}*' }}; "
-        "$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
-    )
     try:
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", skrip],
-                       capture_output=True, timeout=20)
+        if os.name == "nt":
+            skrip = (
+                "$p = Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='chromium.exe'\" | "
+                f"Where-Object {{ $_.CommandLine -like '*{nama}*' }}; "
+                "$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+            )
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", skrip],
+                           capture_output=True, timeout=20)
+        else:
+            subprocess.run(["pkill", "-f", nama], capture_output=True, timeout=20)
     except Exception:
         pass  # gagal matikan bukan alasan batal; launch berikutnya akan lapor error sendiri
 

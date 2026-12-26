@@ -2,7 +2,9 @@
 chrome-ut-profile/
 __pycache__/
 scan_ut/
+scan-web/
+venv/
 HasilUT.json
 DataUT.json
-AGENTS.md
 HasilScrapt.json
+AGENTS.md
